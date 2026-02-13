@@ -1,0 +1,1941 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>滴滴打志愿者 - 演示版</title>
+    <script type="text/javascript" src="https://api.map.baidu.com/api?v=3.0&ak=YOUR_BAIDU_MAP_AK"></script>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft Yahei", sans-serif;
+        }
+        body {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        /* 地图容器样式 - 50%屏幕 */
+        .map-container {
+            width: 100%;
+            height: 50vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            background: #e5e3df;
+        }
+        #baidu-map {
+            width: 100%;
+            height: 100%;
+        }
+        /* 侧边栏样式 - 固定50%布局 */
+        .sidebar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            width: 100%;
+            height: 50vh;
+            max-height: 50vh;
+            padding: 15px;
+            padding-top: 25px;
+            background: #f8f9fa;
+            border-top: 2px solid #dee2e6;
+            overflow-y: auto;
+            z-index: 999;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            transition: height 0.3s ease;
+        }
+        .sidebar-handle {
+            position: absolute;
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 4px;
+            background: #dee2e6;
+            border-radius: 2px;
+            cursor: grab;
+            touch-action: none;
+        }
+        .sidebar-handle:active {
+            cursor: grabbing;
+        }
+        .sidebar.expanded {
+            height: 80vh;
+            max-height: 80vh;
+        }
+        .sidebar.collapsed {
+            height: 60px;
+            max-height: 60px;
+            overflow: hidden;
+        }
+        .sidebar h2 {
+            color: #212529;
+            margin-bottom: 15px;
+            font-size: 16px;
+            text-align: center;
+            position: relative;
+            padding-bottom: 10px;
+        }
+        .user-type {
+            display: flex;
+            margin-bottom: 20px;
+            gap: 10px;
+        }
+        .user-type button {
+            flex: 1;
+            padding: 8px 0;
+            border: 1px solid #007bff;
+            border-radius: 4px;
+            background: white;
+            color: #007bff;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .user-type button.active {
+            background: #007bff;
+            color: white;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 14px;
+            color: #495057;
+        }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .btn {
+            width: 100%;
+            padding: 12px 0;
+            border: none;
+            border-radius: 4px;
+            background: #007bff;
+            color: white;
+            font-size: 14px;
+            cursor: pointer;
+            margin-bottom: 10px;
+            transition: background 0.2s;
+            min-height: 44px;
+        }
+        .btn:hover {
+            background: #0069d9;
+        }
+        .btn-secondary {
+            background: #6c757d;
+        }
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+        .btn-success {
+            background: #28a745;
+        }
+        .btn-success:hover {
+            background: #218838;
+        }
+        .hidden {
+            display: none !important;
+        }
+        .tips {
+            padding: 10px;
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 4px;
+            color: #856404;
+            font-size: 13px;
+            margin-bottom: 15px;
+        }
+        .demand-item, .volunteer-item {
+            padding: 12px;
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+        .demand-item h4, .volunteer-item h4 {
+            font-size: 14px;
+            margin-bottom: 8px;
+            color: #212529;
+        }
+        .demand-item p, .volunteer-item p {
+            font-size: 13px;
+            color: #6c757d;
+            margin-bottom: 5px;
+        }
+        /* 登录/注册模态框样式 */
+        .auth-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+        }
+        .auth-container {
+            background: white;
+            border-radius: 8px;
+            padding: 30px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        .auth-title {
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 20px;
+            color: #007bff;
+        }
+        .auth-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .auth-tab {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #007bff;
+            border-radius: 4px;
+            background: white;
+            color: #007bff;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+        }
+        .auth-tab.active {
+            background: #007bff;
+            color: white;
+        }
+        .auth-form {
+            display: none;
+        }
+        .auth-form.active {
+            display: block;
+        }
+        .auth-error {
+            color: #dc3545;
+            font-size: 13px;
+            margin-bottom: 10px;
+            text-align: center;
+            display: none;
+        }
+        .auth-error.show {
+            display: block;
+        }
+        /* 自我介绍模态框样式 */
+        .profile-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10001;
+        }
+        .profile-container {
+            background: white;
+            border-radius: 8px;
+            padding: 30px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        .profile-title {
+            font-size: 20px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 15px;
+            color: #007bff;
+        }
+        .profile-subtitle {
+            font-size: 13px;
+            color: #6c757d;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        /* 个人头像 */
+        .user-avatar {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            width: 50px;
+            height: 50px;
+            background: white;
+            border-radius: 50%;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            cursor: pointer;
+            z-index: 99999;
+            touch-action: manipulation;
+        }
+        .user-info {
+            position: fixed;
+            top: 70px;
+            left: 15px;
+            background: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 99998;
+            display: none;
+            font-size: 13px;
+        }
+        .user-info.show {
+            display: block;
+        }
+        .logout-btn {
+            margin-top: 10px;
+            padding: 5px 10px;
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        /* 个人信息页面 */
+        .user-info-page {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #f8f9fa;
+            z-index: 100000;
+            display: none;
+            overflow-y: auto;
+        }
+        .user-info-page.show {
+            display: block;
+        }
+        .user-info-header {
+            background: #007bff;
+            color: white;
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .back-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            margin-right: 15px;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .user-info-header h2 {
+            margin: 0;
+            font-size: 18px;
+            flex: 1;
+        }
+        .user-info-content-page {
+            padding: 20px;
+        }
+        .user-info-card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .user-info-card h3 {
+            margin: 0 0 15px 0;
+            font-size: 16px;
+            color: #007bff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .user-info-item {
+            margin-bottom: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .user-info-item:last-child {
+            margin-bottom: 0;
+            padding-bottom: 0;
+            border-bottom: none;
+        }
+        .user-info-label {
+            font-size: 12px;
+            color: #6c757d;
+            margin-bottom: 5px;
+        }
+        .user-info-value {
+            font-size: 14px;
+            color: #212529;
+        }
+        .user-info-actions {
+            padding: 0 20px 20px 20px;
+        }
+        .user-info-actions .btn {
+            margin-bottom: 10px;
+        }
+        /* 聊天窗口样式 */
+        .chat-window {
+            position: fixed;
+            bottom: 0;
+            right: -100%;
+            width: 100%;
+            max-width: 400px;
+            height: 60vh;
+            background: white;
+            box-shadow: -2px 0 10px rgba(0,0,0,0.2);
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            transition: right 0.3s ease;
+        }
+        .chat-window.active {
+            right: 0;
+        }
+        .chat-header {
+            padding: 15px;
+            background: #007bff;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .chat-header h3 {
+            margin: 0;
+            font-size: 16px;
+        }
+        .chat-close {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+        }
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            background: #f8f9fa;
+        }
+        .message {
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+        }
+        .message.sent {
+            align-items: flex-end;
+        }
+        .message.received {
+            align-items: flex-start;
+        }
+        .message-bubble {
+            max-width: 70%;
+            padding: 10px 15px;
+            border-radius: 18px;
+            word-wrap: break-word;
+        }
+        .message.sent .message-bubble {
+            background: #007bff;
+            color: white;
+        }
+        .message.received .message-bubble {
+            background: white;
+            color: #212529;
+            border: 1px solid #dee2e6;
+        }
+        .message-time {
+            font-size: 11px;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+        .chat-input-container {
+            padding: 15px;
+            background: white;
+            border-top: 1px solid #dee2e6;
+            display: flex;
+            gap: 10px;
+        }
+        .chat-input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ced4da;
+            border-radius: 20px;
+            font-size: 14px;
+            outline: none;
+        }
+        .chat-send-btn {
+            padding: 10px 20px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .chat-send-btn:hover {
+            background: #0069d9;
+        }
+        .chat-btn {
+            padding: 5px 10px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+        .chat-btn:hover {
+            background: #218838;
+        }
+        /* 语音消息样式 */
+        .voice-btn {
+            padding: 10px 15px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .voice-btn:hover {
+            background: #218838;
+        }
+        .voice-btn.recording {
+            background: #dc3545;
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .voice-message {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 15px;
+            border-radius: 18px;
+            min-width: 150px;
+        }
+        .message.sent .voice-message {
+            background: #007bff;
+            color: white;
+        }
+        .message.received .voice-message {
+            background: white;
+            color: #212529;
+            border: 1px solid #dee2e6;
+        }
+        .voice-play-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255,255,255,0.3);
+            color: inherit;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+        }
+        .message.received .voice-play-btn {
+            background: #007bff;
+            color: white;
+        }
+        .voice-duration {
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 登录/注册模态框 -->
+    <div class="auth-modal" id="auth-modal">
+        <div class="auth-container">
+            <div class="auth-title">滴滴打志愿者</div>
+            <div class="auth-tabs">
+                <div class="auth-tab active" onclick="switchAuthTab('login')">登录</div>
+                <div class="auth-tab" onclick="switchAuthTab('register')">注册</div>
+            </div>
+            <div class="auth-error" id="auth-error"></div>
+
+            <!-- 登录表单 -->
+            <form class="auth-form active" id="login-form" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input type="text" id="login-username" required>
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="login-password" required>
+                </div>
+                <button type="submit" class="btn">登录</button>
+            </form>
+
+            <!-- 注册表单 -->
+            <form class="auth-form" id="register-form" onsubmit="handleRegister(event)">
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input type="text" id="register-username" required minlength="3">
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="register-password" required minlength="6">
+                </div>
+                <div class="form-group">
+                    <label>真实姓名</label>
+                    <input type="text" id="register-name" required>
+                </div>
+                <div class="form-group">
+                    <label>手机号</label>
+                    <input type="tel" id="register-phone" required>
+                </div>
+                <div class="form-group">
+                    <label>用户类型</label>
+                    <select id="register-usertype" required>
+                        <option value="visuallyImpaired">视障用户</option>
+                        <option value="volunteer">志愿者</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn">注册</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 自我介绍模态框 -->
+    <div class="profile-modal hidden" id="profile-modal">
+        <div class="profile-container">
+            <div class="profile-title">完善个人信息</div>
+            <div class="profile-subtitle">让志愿者更好地了解您，提供更贴心的服务</div>
+
+            <form id="profile-form" onsubmit="handleProfileSubmit(event)">
+                <div class="form-group">
+                    <label>自我介绍</label>
+                    <textarea id="profile-introduction" rows="3" placeholder="简单介绍一下自己..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label>运动习惯</label>
+                    <textarea id="profile-exercise" rows="3" placeholder="例如：喜欢每天下午5点跑步，每次30分钟..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label>身体状况</label>
+                    <textarea id="profile-health" rows="3" placeholder="例如：视力情况、是否有其他健康问题等..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label>特殊需求（可选）</label>
+                    <textarea id="profile-special" rows="2" placeholder="例如：需要特别注意的事项..."></textarea>
+                </div>
+                <button type="submit" class="btn">保存</button>
+                <button type="button" class="btn btn-secondary" onclick="skipProfile()" style="margin-top: 5px;">暂时跳过</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 个人头像 -->
+    <div class="user-avatar" id="user-avatar" onclick="toggleUserInfo()">
+        👤
+    </div>
+
+    <!-- 用户信息面板 -->
+    <div class="user-info" id="user-info">
+        <div id="user-info-content"></div>
+        <button class="logout-btn" onclick="handleLogout()">退出登录</button>
+    </div>
+
+    <!-- 个人信息页面 -->
+    <div class="user-info-page" id="user-info-page">
+        <div class="user-info-header">
+            <button class="back-btn" onclick="closeUserInfoPage()">←</button>
+            <h2>个人信息</h2>
+        </div>
+        <div class="user-info-content-page" id="user-info-content-page"></div>
+        <div class="user-info-actions">
+            <button class="btn btn-secondary" id="edit-profile-btn" onclick="editProfile()" style="display: none;">编辑资料</button>
+            <button class="btn" style="background: #dc3545;" onclick="handleLogout()">退出登录</button>
+        </div>
+    </div>
+
+    <!-- 侧边栏 -->
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-handle" id="sidebar-handle"></div>
+        <h2>滴滴打志愿者 - 演示版</h2>
+
+        <!-- 用户类型选择 -->
+        <div class="user-type">
+            <button id="btn-visually-impaired" class="active">视障用户</button>
+            <button id="btn-volunteer">志愿者</button>
+        </div>
+
+        <!-- 视障用户面板 -->
+        <div id="visually-impaired-panel">
+            <div class="tips">
+                提示：选择需求类型，点击发布后会在地图上显示你的需求
+            </div>
+            <div class="form-group">
+                <label>需求类型</label>
+                <select id="demand-type">
+                    <option value="跑步">跑步</option>
+                    <option value="散步">散步</option>
+                    <option value="出行">出行</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>需求描述（可选）</label>
+                <textarea id="demand-desc" rows="3" placeholder="例如：每天下午5点想在小区跑步，需要志愿者陪同..."></textarea>
+            </div>
+            <button id="publish-demand" class="btn">发布需求</button>
+            <button id="refresh-volunteers" class="btn btn-success" style="margin-top: 5px;">刷新志愿者状态</button>
+
+            <!-- 已匹配的志愿者列表 -->
+            <div class="volunteer-list">
+                <h3 style="font-size: 16px; margin-top: 20px; margin-bottom: 10px;">已匹配的志愿者</h3>
+                <div id="matched-volunteers">
+                    <div class="tips">暂无匹配的志愿者，发布需求后等待志愿者接单</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 志愿者面板 -->
+        <div id="volunteer-panel" class="hidden">
+            <div class="tips">
+                提示：刷新周边需求后可查看附近视障用户的需求
+            </div>
+            <button id="refresh-demand" class="btn">刷新周边需求</button>
+
+            <!-- 周边需求列表 -->
+            <div class="demand-list">
+                <h3 style="font-size: 16px; margin-top: 20px; margin-bottom: 10px;">周边需求</h3>
+                <div id="nearby-demands">
+                    <div class="tips">暂无周边需求，点击上方按钮刷新</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 百度地图容器 -->
+    <div class="map-container">
+        <div id="baidu-map"></div>
+    </div>
+
+    <!-- 聊天窗口 -->
+    <div class="chat-window" id="chat-window">
+        <div class="chat-header">
+            <h3 id="chat-contact-name">聊天</h3>
+            <button class="chat-close" onclick="closeChatWindow()">×</button>
+        </div>
+        <div class="chat-messages" id="chat-messages"></div>
+        <div class="chat-input-container">
+            <button class="voice-btn" id="voice-btn" onclick="toggleVoiceRecording()">
+                <span id="voice-icon">🎤</span>
+                <span id="voice-text">语音</span>
+            </button>
+            <input type="text" class="chat-input" id="chat-input" placeholder="输入消息..." onkeypress="if(event.key==='Enter') sendMessage()">
+            <button class="chat-send-btn" onclick="sendMessage()">发送</button>
+        </div>
+    </div>
+
+    <script>
+        // API配置
+        const API_BASE_URL = 'http://192.168.1.202:5000/api';
+
+        // Token管理
+        const TokenManager = {
+            getToken: () => localStorage.getItem('token'),
+            setToken: (token) => localStorage.setItem('token', token),
+            clearToken: () => localStorage.removeItem('token')
+        };
+
+        // API辅助函数
+        const API = {
+            async request(endpoint, options = {}) {
+                const token = TokenManager.getToken();
+                const headers = {
+                    'Content-Type': 'application/json',
+                    ...options.headers
+                };
+
+                if (token) {
+                    headers['Authorization'] = `Bearer ${token}`;
+                }
+
+                try {
+                    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+                        ...options,
+                        headers
+                    });
+
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(data.message || '请求失败');
+                    }
+
+                    return data;
+                } catch (error) {
+                    console.error('API请求错误:', error);
+                    throw error;
+                }
+            },
+
+            // 认证相关
+            async register(userData) {
+                return await this.request('/auth/register', {
+                    method: 'POST',
+                    body: JSON.stringify(userData)
+                });
+            },
+
+            async login(credentials) {
+                return await this.request('/auth/login', {
+                    method: 'POST',
+                    body: JSON.stringify(credentials)
+                });
+            },
+
+            // 用户相关
+            async getCurrentUser() {
+                return await this.request('/users/me');
+            },
+
+            async updateUser(userData) {
+                return await this.request('/users/me', {
+                    method: 'PUT',
+                    body: JSON.stringify(userData)
+                });
+            },
+
+            // 需求相关
+            async createDemand(demandData) {
+                return await this.request('/demands', {
+                    method: 'POST',
+                    body: JSON.stringify(demandData)
+                });
+            },
+
+            async getDemands(params = {}) {
+                const queryString = new URLSearchParams(params).toString();
+                return await this.request(`/demands${queryString ? '?' + queryString : ''}`);
+            },
+
+            async getDemand(id) {
+                return await this.request(`/demands/${id}`);
+            },
+
+            async updateDemand(id, data) {
+                return await this.request(`/demands/${id}`, {
+                    method: 'PUT',
+                    body: JSON.stringify(data)
+                });
+            },
+
+            // 订单相关
+            async createOrder(demandId) {
+                return await this.request('/orders', {
+                    method: 'POST',
+                    body: JSON.stringify({ demandId })
+                });
+            },
+
+            async getOrders(params = {}) {
+                const queryString = new URLSearchParams(params).toString();
+                return await this.request(`/orders${queryString ? '?' + queryString : ''}`);
+            },
+
+            async completeOrder(id) {
+                return await this.request(`/orders/${id}/complete`, {
+                    method: 'PUT'
+                });
+            },
+
+            // 消息相关
+            async getMessages(contactId, params = {}) {
+                const queryString = new URLSearchParams(params).toString();
+                return await this.request(`/messages/${contactId}${queryString ? '?' + queryString : ''}`);
+            },
+
+            async sendMessage(receiverId, content) {
+                return await this.request('/messages', {
+                    method: 'POST',
+                    body: JSON.stringify({ receiverId, content })
+                });
+            }
+        };
+
+        // 全局变量
+        let map;
+        let userMarker;
+        const demandMarkers = new Map(); // 需求标记映射 {demandId: marker}
+        // 设置默认位置（北京坐标），用于演示
+        let currentPosition = { lng: 116.404, lat: 39.915 };
+        let currentUser = null;
+        let currentUserType = "visually-impaired";
+        let currentRoute = null;
+        let navigationActive = false;
+        const userCache = new Map(); // 用户缓存
+        let trackingInterval = null;
+        let drivingRoute = null;
+        let socket = null;
+        let currentChatUser = null;
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let isRecording = false;
+        let recordingStartTime = null;
+
+        // 登录/注册相关函数
+        function switchAuthTab(tab) {
+            const loginForm = document.getElementById('login-form');
+            const registerForm = document.getElementById('register-form');
+            const tabs = document.querySelectorAll('.auth-tab');
+
+            tabs.forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+
+            if (tab === 'login') {
+                loginForm.classList.add('active');
+                registerForm.classList.remove('active');
+            } else {
+                loginForm.classList.remove('active');
+                registerForm.classList.add('active');
+            }
+
+            hideAuthError();
+        }
+
+        function showAuthError(message) {
+            const errorEl = document.getElementById('auth-error');
+            errorEl.textContent = message;
+            errorEl.classList.add('show');
+        }
+
+        function hideAuthError() {
+            const errorEl = document.getElementById('auth-error');
+            errorEl.classList.remove('show');
+        }
+
+        async function handleLogin(event) {
+            event.preventDefault();
+            hideAuthError();
+
+            const username = document.getElementById('login-username').value;
+            const password = document.getElementById('login-password').value;
+
+            try {
+                const response = await API.login({ username, password });
+
+                // 保存token和用户信息
+                TokenManager.setToken(response.token);
+                currentUser = response.user;
+                currentUserType = currentUser.userType === 'volunteer' ? 'volunteer' : 'visually-impaired';
+
+                document.getElementById('auth-modal').classList.add('hidden');
+
+                // 初始化Socket.io连接
+                initializeSocket();
+                initializeApp();
+                alert('登录成功！');
+            } catch (error) {
+                showAuthError(error.message || '登录失败，请重试');
+            }
+        }
+
+        async function handleRegister(event) {
+            event.preventDefault();
+            hideAuthError();
+
+            const username = document.getElementById('register-username').value;
+            const password = document.getElementById('register-password').value;
+            const name = document.getElementById('register-name').value;
+            const phone = document.getElementById('register-phone').value;
+            const userType = document.getElementById('register-usertype').value;
+
+            try {
+                const response = await API.register({
+                    username,
+                    password,
+                    name,
+                    phone,
+                    userType
+                });
+
+                // 保存token和用户信息
+                TokenManager.setToken(response.token);
+                currentUser = response.user;
+                currentUserType = currentUser.userType === 'volunteer' ? 'volunteer' : 'visually-impaired';
+
+                document.getElementById('auth-modal').classList.add('hidden');
+
+                // 初始化Socket.io连接
+                initializeSocket();
+
+                // 显示自我介绍表单
+                if (userType === 'visuallyImpaired') {
+                    document.getElementById('profile-modal').classList.remove('hidden');
+                } else {
+                    initializeApp();
+                    alert('注册成功！');
+                }
+            } catch (error) {
+                showAuthError(error.message || '注册失败，请重试');
+            }
+        }
+
+        async function handleProfileSubmit(event) {
+            event.preventDefault();
+
+            const introduction = document.getElementById('profile-introduction').value;
+            const exerciseHabits = document.getElementById('profile-exercise').value;
+            const healthCondition = document.getElementById('profile-health').value;
+            const specialNeeds = document.getElementById('profile-special').value;
+
+            try {
+                // 更新用户profile信息
+                const response = await API.updateUser({
+                    profile: {
+                        introduction,
+                        exerciseHabits,
+                        healthCondition,
+                        specialNeeds,
+                        isCompleted: true
+                    }
+                });
+
+                currentUser = response.user;
+
+                // 隐藏模态框
+                document.getElementById('profile-modal').classList.add('hidden');
+                initializeApp();
+                alert('个人信息保存成功！');
+            } catch (error) {
+                alert('保存失败：' + (error.message || '请重试'));
+            }
+        }
+
+        function skipProfile() {
+            document.getElementById('profile-modal').classList.add('hidden');
+            initializeApp();
+            alert('注册成功！您可以稍后在个人信息中完善资料');
+        }
+
+        function editProfile() {
+            // 填充现有信息
+            if (currentUser.profile) {
+                document.getElementById('profile-introduction').value = currentUser.profile.introduction || '';
+                document.getElementById('profile-exercise').value = currentUser.profile.exerciseHabits || '';
+                document.getElementById('profile-health').value = currentUser.profile.healthCondition || '';
+                document.getElementById('profile-special').value = currentUser.profile.specialNeeds || '';
+            }
+
+            // 显示模态框
+            document.getElementById('profile-modal').classList.remove('hidden');
+            // 关闭用户信息页面
+            closeUserInfoPage();
+        }
+
+        function handleLogout() {
+            TokenManager.clearToken();
+            if (socket) {
+                socket.disconnect();
+            }
+            location.reload();
+        }
+
+        // Socket.io初始化
+        function initializeSocket() {
+            const token = TokenManager.getToken();
+            if (!token) return;
+
+            socket = io('http://localhost:5000', {
+                auth: { token }
+            });
+
+            socket.on('connect', () => {
+                console.log('Socket.io已连接');
+            });
+
+            socket.on('receive_message', (data) => {
+                if (currentChatUser && currentChatUser._id === data.senderId) {
+                    displayMessage(data.content, 'received', data.createdAt, data.isVoice || false, data.duration || 0);
+                }
+            });
+
+            socket.on('user_online', (data) => {
+                console.log('用户上线:', data.userId);
+            });
+
+            socket.on('user_offline', (data) => {
+                console.log('用户下线:', data.userId);
+            });
+
+            socket.on('disconnect', () => {
+                console.log('Socket.io已断开');
+            });
+        }
+
+        function toggleUserInfo() {
+            if (!currentUser) return;
+
+            const userInfoPage = document.getElementById('user-info-page');
+            userInfoPage.classList.add('show');
+
+            // 构建基本信息卡片
+            let basicInfoHtml = `
+                <div class="user-info-card">
+                    <h3>👤 基本信息</h3>
+                    <div class="user-info-item">
+                        <div class="user-info-label">姓名</div>
+                        <div class="user-info-value">${currentUser.name}</div>
+                    </div>
+                    <div class="user-info-item">
+                        <div class="user-info-label">📱 手机号</div>
+                        <div class="user-info-value">${currentUser.phone}</div>
+                    </div>
+                    <div class="user-info-item">
+                        <div class="user-info-label">用户类型</div>
+                        <div class="user-info-value">${currentUser.userType === 'volunteer' ? '志愿者' : '视障用户'}</div>
+                    </div>
+                </div>
+            `;
+
+            // 构建统计信息卡片
+            let statsHtml = `
+                <div class="user-info-card">
+                    <h3>📊 统计信息</h3>
+                    <div class="user-info-item">
+                        <div class="user-info-label">积分</div>
+                        <div class="user-info-value">${currentUser.stats.points}</div>
+                    </div>
+                    <div class="user-info-item">
+                        <div class="user-info-label">接单数</div>
+                        <div class="user-info-value">${currentUser.stats.acceptedOrders}</div>
+                    </div>
+                    ${currentUser.stats.publishedDemands !== undefined ? `
+                        <div class="user-info-item">
+                            <div class="user-info-label">发布需求数</div>
+                            <div class="user-info-value">${currentUser.stats.publishedDemands}</div>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+
+            // 构建个人资料卡片
+            let profileHtml = '';
+            if (currentUser.profile && currentUser.profile.isCompleted) {
+                profileHtml = `
+                    <div class="user-info-card">
+                        <h3>📋 个人资料</h3>
+                        ${currentUser.profile.introduction ? `
+                            <div class="user-info-item">
+                                <div class="user-info-label">💭 自我介绍</div>
+                                <div class="user-info-value">${currentUser.profile.introduction}</div>
+                            </div>
+                        ` : ''}
+                        ${currentUser.profile.exerciseHabits ? `
+                            <div class="user-info-item">
+                                <div class="user-info-label">🏃 运动习惯</div>
+                                <div class="user-info-value">${currentUser.profile.exerciseHabits}</div>
+                            </div>
+                        ` : ''}
+                        ${currentUser.profile.healthCondition ? `
+                            <div class="user-info-item">
+                                <div class="user-info-label">❤️ 身体状况</div>
+                                <div class="user-info-value">${currentUser.profile.healthCondition}</div>
+                            </div>
+                        ` : ''}
+                        ${currentUser.profile.specialNeeds ? `
+                            <div class="user-info-item">
+                                <div class="user-info-label">⚠️ 特殊需求</div>
+                                <div class="user-info-value">${currentUser.profile.specialNeeds}</div>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }
+
+            // 填充页面内容
+            document.getElementById('user-info-content-page').innerHTML = basicInfoHtml + statsHtml + profileHtml;
+
+            // 显示/隐藏编辑资料按钮
+            const editBtn = document.getElementById('edit-profile-btn');
+            if (currentUser.userType === 'visuallyImpaired') {
+                editBtn.style.display = 'block';
+            } else {
+                editBtn.style.display = 'none';
+            }
+        }
+
+        function closeUserInfoPage() {
+            const userInfoPage = document.getElementById('user-info-page');
+            userInfoPage.classList.remove('show');
+        }
+
+        // 初始化应用
+        function initializeApp() {
+            updateUIForUserType();
+        }
+
+        function updateUIForUserType() {
+            if (currentUserType === 'volunteer') {
+                document.getElementById('btn-volunteer').click();
+            } else {
+                document.getElementById('btn-visually-impaired').click();
+            }
+        }
+
+        // 初始化百度地图
+        function initMap() {
+            map = new BMap.Map("baidu-map");
+            const point = new BMap.Point(116.404, 39.915);
+            map.centerAndZoom(point, 15);
+            map.enableScrollWheelZoom(true);
+
+            map.addControl(new BMap.NavigationControl());
+            map.addControl(new BMap.ScaleControl());
+
+            getUserLocation();
+        }
+
+        function getUserLocation() {
+            // 使用默认位置（演示模式，跳过实际定位）
+            const point = new BMap.Point(currentPosition.lng, currentPosition.lat);
+            map.centerAndZoom(point, 15);
+
+            if (userMarker) {
+                map.removeOverlay(userMarker);
+            }
+            userMarker = new BMap.Marker(point);
+            map.addOverlay(userMarker);
+
+            const label = new BMap.Label("我的位置", {offset: new BMap.Size(10, -20)});
+            userMarker.setLabel(label);
+        }
+
+        // 创建需求头像图标
+        function createDemandIcon(color) {
+            const svgIcon = `
+                <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+                    <circle cx="20" cy="20" r="18" fill="${color}" stroke="white" stroke-width="2"/>
+                    <circle cx="20" cy="15" r="6" fill="white"/>
+                    <path d="M 10 32 Q 10 25 20 25 Q 30 25 30 32" fill="white"/>
+                </svg>
+            `;
+            return new BMap.Icon(
+                'data:image/svg+xml;base64,' + btoa(svgIcon),
+                new BMap.Size(40, 40)
+            );
+        }
+
+        // 切换用户类型
+        document.getElementById('btn-visually-impaired').addEventListener('click', function() {
+            currentUserType = "visually-impaired";
+            this.classList.add('active');
+            document.getElementById('btn-volunteer').classList.remove('active');
+            document.getElementById('visually-impaired-panel').classList.remove('hidden');
+            document.getElementById('volunteer-panel').classList.add('hidden');
+        });
+
+        document.getElementById('btn-volunteer').addEventListener('click', function() {
+            currentUserType = "volunteer";
+            this.classList.add('active');
+            document.getElementById('btn-visually-impaired').classList.remove('active');
+            document.getElementById('visually-impaired-panel').classList.add('hidden');
+            document.getElementById('volunteer-panel').classList.remove('hidden');
+        });
+
+        // 视障用户发布需求
+        document.getElementById('publish-demand').addEventListener('click', async function() {
+            if (!currentUser) {
+                alert('请先登录');
+                return;
+            }
+
+            const demandType = document.getElementById('demand-type').value;
+            const demandDesc = document.getElementById('demand-desc').value || "无描述";
+
+            try {
+                const response = await API.createDemand({
+                    title: demandType,
+                    description: demandDesc,
+                    location: {
+                        type: 'Point',
+                        coordinates: [currentPosition.lng, currentPosition.lat]
+                    },
+                    address: '当前位置'
+                });
+
+                const demand = response.demand;
+
+                // 在地图上添加标记（红色头像表示待接单）
+                const demandPoint = new BMap.Point(currentPosition.lng, currentPosition.lat);
+                const icon = createDemandIcon('#dc3545'); // 红色头像
+
+                const marker = new BMap.Marker(demandPoint, {icon: icon});
+                map.addOverlay(marker);
+
+                const infoWindow = new BMap.InfoWindow(`
+                    <div style="padding:5px;">
+                        <h4 style="margin:0 0 5px 0;">需求类型：${demandType}</h4>
+                        <p style="margin:0;">描述：${demandDesc}</p>
+                    </div>
+                `);
+                marker.addEventListener('click', function() {
+                    this.openInfoWindow(infoWindow);
+                });
+
+                demandMarkers.set(demand._id, marker);
+
+                alert(`✅ 需求发布成功！\n你发布了【${demandType}】需求`);
+                document.getElementById('matched-volunteers').innerHTML = '<div class="tips">已发布需求，等待志愿者接单...</div>';
+            } catch (error) {
+                alert('发布失败：' + (error.message || '请重试'));
+            }
+        });
+
+        // 刷新志愿者状态
+        document.getElementById('refresh-volunteers').addEventListener('click', async function() {
+            if (!currentUser) {
+                alert('请先登录');
+                return;
+            }
+
+            try {
+                const response = await API.getOrders({ status: 'in_progress' });
+                const matchedVolunteersEl = document.getElementById('matched-volunteers');
+
+                if (response.orders.length === 0) {
+                    matchedVolunteersEl.innerHTML = '<div class="tips">暂无志愿者接单</div>';
+                    return;
+                }
+
+                matchedVolunteersEl.innerHTML = '';
+
+                response.orders.forEach(order => {
+                    // Cache the volunteer user object
+                    userCache.set(order.volunteerId._id, order.volunteerId);
+
+                    const volunteerItem = document.createElement('div');
+                    volunteerItem.className = 'volunteer-item';
+                    volunteerItem.innerHTML = `
+                        <h4>✅ 需求：${order.demandId.title}</h4>
+                        <p>👤 志愿者：${order.volunteerId.name}</p>
+                        <p>📝 描述：${order.demandId.description}</p>
+                        <button class="btn chat-btn" onclick="openChatWithUser('${order.volunteerId._id}')">💬 联系志愿者</button>
+                    `;
+                    matchedVolunteersEl.appendChild(volunteerItem);
+                });
+
+                alert(`✅ 找到 ${response.orders.length} 个已接单的志愿者`);
+            } catch (error) {
+                alert('刷新失败：' + (error.message || '请重试'));
+            }
+        });
+
+        // 志愿者刷新周边需求
+        document.getElementById('refresh-demand').addEventListener('click', async function() {
+            if (!currentUser) {
+                alert('请先登录');
+                return;
+            }
+
+            try {
+                const response = await API.getDemands({
+                    status: 'pending',
+                    lat: currentPosition.lat,
+                    lng: currentPosition.lng,
+                    maxDistance: 5000
+                });
+
+                const nearbyDemandsEl = document.getElementById('nearby-demands');
+
+                if (response.demands.length === 0) {
+                    nearbyDemandsEl.innerHTML = '<div class="tips">暂无周边需求</div>';
+                    return;
+                }
+
+                nearbyDemandsEl.innerHTML = '';
+
+                response.demands.forEach(demand => {
+                    const publisher = demand.userId;
+
+                    // Cache the publisher user object
+                    userCache.set(publisher._id, publisher);
+
+                    let profileInfo = '';
+                    if (publisher && publisher.profile && publisher.profile.isCompleted) {
+                        profileInfo = `
+                            <div style="margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 4px; font-size: 12px;">
+                                <div style="font-weight: bold; margin-bottom: 5px;">📋 发布者信息</div>
+                                ${publisher.profile.introduction ? `<div style="margin-bottom: 3px;">💭 ${publisher.profile.introduction}</div>` : ''}
+                                ${publisher.profile.exerciseHabits ? `<div style="margin-bottom: 3px;">🏃 运动习惯：${publisher.profile.exerciseHabits}</div>` : ''}
+                                ${publisher.profile.healthCondition ? `<div style="margin-bottom: 3px;">❤️ 身体状况：${publisher.profile.healthCondition}</div>` : ''}
+                                ${publisher.profile.specialNeeds ? `<div>⚠️ 特殊需求：${publisher.profile.specialNeeds}</div>` : ''}
+                            </div>
+                        `;
+                    }
+
+                    const demandItem = document.createElement('div');
+                    demandItem.className = 'demand-item';
+                    demandItem.innerHTML = `
+                        <h4>📌 需求类型：${demand.title}</h4>
+                        <p>💬 描述：${demand.description}</p>
+                        <p>👤 发布者：${publisher.name}</p>
+                        ${profileInfo}
+                        <button class="btn btn-secondary" onclick="acceptDemand('${demand._id}')">接单</button>
+                        <button class="btn chat-btn" onclick="openChatWithUser('${publisher._id}')">💬 聊天</button>
+                    `;
+                    nearbyDemandsEl.appendChild(demandItem);
+
+                    // 在地图上添加标记（红色头像表示待接单）
+                    const demandPoint = new BMap.Point(demand.location.coordinates[0], demand.location.coordinates[1]);
+                    const icon = createDemandIcon('#dc3545'); // 红色头像
+
+                    const marker = new BMap.Marker(demandPoint, {icon: icon});
+                    map.addOverlay(marker);
+                    demandMarkers.set(demand._id, marker);
+                });
+
+                alert(`✅ 刷新成功！找到 ${response.demands.length} 个周边需求`);
+            } catch (error) {
+                alert('刷新失败：' + (error.message || '请重试'));
+            }
+        });
+
+        // 接单功能
+        async function acceptDemand(demandId) {
+            if (!currentUser) {
+                alert('请先登录');
+                return;
+            }
+
+            try {
+                const response = await API.createOrder(demandId);
+
+                // 更新当前用户信息（积分等统计信息会在后端更新）
+                const userResponse = await API.getCurrentUser();
+                currentUser = userResponse.user;
+
+                // 获取需求详情用于路线规划
+                const demandResponse = await API.getDemand(demandId);
+                const demand = demandResponse.demand;
+
+                // 更新地图标记颜色：从红色变为蓝色
+                const oldMarker = demandMarkers.get(demandId);
+                if (oldMarker) {
+                    map.removeOverlay(oldMarker);
+                    const demandPoint = new BMap.Point(demand.location.coordinates[0], demand.location.coordinates[1]);
+                    const blueIcon = createDemandIcon('#007bff'); // 蓝色头像表示已接单
+                    const newMarker = new BMap.Marker(demandPoint, {icon: blueIcon});
+                    map.addOverlay(newMarker);
+                    demandMarkers.set(demandId, newMarker);
+                }
+
+                // 转换位置格式以适配planRoute函数
+                const demandForRoute = {
+                    ...demand,
+                    location: {
+                        lng: demand.location.coordinates[0],
+                        lat: demand.location.coordinates[1]
+                    }
+                };
+
+                // 规划路线
+                planRoute(demandForRoute);
+
+                alert('✅ 接单成功！积分+1\n正在规划路线...');
+
+                // 刷新需求列表
+                document.getElementById('refresh-demand').click();
+            } catch (error) {
+                alert('接单失败：' + (error.message || '请重试'));
+            }
+        }
+
+        // 路线规划功能
+        function planRoute(demand) {
+            if (!currentPosition) {
+                alert('无法获取当前位置');
+                return;
+            }
+
+            const startPoint = new BMap.Point(currentPosition.lng, currentPosition.lat);
+            const endPoint = new BMap.Point(demand.location.lng, demand.location.lat);
+
+            // 清除之前的路线
+            if (currentRoute) {
+                map.removeOverlay(currentRoute);
+            }
+
+            // 创建路线规划实例
+            drivingRoute = new BMap.DrivingRoute(map, {
+                onSearchComplete: function(results) {
+                    if (drivingRoute.getStatus() == BMAP_STATUS_SUCCESS) {
+                        const plan = results.getPlan(0);
+                        const distance = (plan.getDistance(true) / 1000).toFixed(2);
+                        const duration = Math.ceil(plan.getDuration(true) / 60);
+
+                        // 绘制路线
+                        const points = [];
+                        for (let i = 0; i < plan.getNumRoutes(); i++) {
+                            const route = plan.getRoute(i);
+                            for (let j = 0; j < route.getNumSteps(); j++) {
+                                const step = route.getStep(j);
+                                points.push(...step.getPath());
+                            }
+                        }
+
+                        currentRoute = new BMap.Polyline(points, {
+                            strokeColor: '#007bff',
+                            strokeWeight: 6,
+                            strokeOpacity: 0.8
+                        });
+                        map.addOverlay(currentRoute);
+
+                        // 显示路线信息
+                        showRouteInfo(distance, duration, plan);
+
+                        // 调整地图视野
+                        map.setViewport([startPoint, endPoint]);
+                    } else {
+                        alert('路线规划失败，请重试');
+                    }
+                },
+                onMarkersSet: function(routes) {
+                    // 不显示默认的起终点标记
+                }
+            });
+
+            drivingRoute.search(startPoint, endPoint);
+        }
+
+        // 显示路线信息
+        function showRouteInfo(distance, duration, plan) {
+            const nearbyDemandsEl = document.getElementById('nearby-demands');
+
+            let stepsHtml = '<div class="route-info" style="background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px;">';
+            stepsHtml += `<h4 style="margin: 0 0 10px 0; color: #007bff;">📍 导航信息</h4>`;
+            stepsHtml += `<p style="margin: 5px 0;"><strong>距离：</strong>${distance} 公里</p>`;
+            stepsHtml += `<p style="margin: 5px 0;"><strong>预计时间：</strong>${duration} 分钟</p>`;
+            stepsHtml += `<button class="btn btn-success" onclick="startNavigation()">开始导航</button>`;
+            stepsHtml += `<button class="btn btn-secondary" onclick="stopNavigation()" style="margin-top: 5px;">结束导航</button>`;
+            stepsHtml += '<h4 style="margin: 15px 0 10px 0; font-size: 14px;">🧭 路线步骤：</h4>';
+            stepsHtml += '<div style="max-height: 200px; overflow-y: auto;">';
+
+            const route = plan.getRoute(0);
+            for (let i = 0; i < route.getNumSteps(); i++) {
+                const step = route.getStep(i);
+                stepsHtml += `<div style="padding: 8px; border-bottom: 1px solid #eee; font-size: 13px;">`;
+                stepsHtml += `<strong>${i + 1}.</strong> ${step.getDescription()}`;
+                stepsHtml += `<br><span style="color: #6c757d;">距离: ${step.getDistance()}米</span>`;
+                stepsHtml += `</div>`;
+            }
+
+            stepsHtml += '</div></div>';
+
+            nearbyDemandsEl.insertAdjacentHTML('afterbegin', stepsHtml);
+        }
+
+        // 开始导航
+        function startNavigation() {
+            if (navigationActive) {
+                alert('导航已在进行中');
+                return;
+            }
+
+            navigationActive = true;
+            alert('🚀 导航已开始！\n将实时更新您的位置');
+
+            // 开始实时位置追踪
+            trackingInterval = setInterval(() => {
+                updateUserLocation();
+            }, 5000); // 每5秒更新一次位置
+        }
+
+        // 停止导航
+        function stopNavigation() {
+            if (!navigationActive) {
+                alert('当前没有进行中的导航');
+                return;
+            }
+
+            navigationActive = false;
+
+            if (trackingInterval) {
+                clearInterval(trackingInterval);
+                trackingInterval = null;
+            }
+
+            // 清除路线
+            if (currentRoute) {
+                map.removeOverlay(currentRoute);
+                currentRoute = null;
+            }
+
+            alert('✅ 导航已结束');
+        }
+
+        // 更新用户位置
+        function updateUserLocation() {
+            const geolocation = new BMap.Geolocation();
+            geolocation.getCurrentPosition(function(r){
+                if(this.getStatus() == BMAP_STATUS_SUCCESS){
+                    currentPosition = r.point;
+
+                    // 更新用户标记位置
+                    if (userMarker) {
+                        map.removeOverlay(userMarker);
+                    }
+
+                    userMarker = new BMap.Marker(r.point);
+                    map.addOverlay(userMarker);
+
+                    const label = new BMap.Label("我的位置", {offset: new BMap.Size(10, -20)});
+                    userMarker.setLabel(label);
+
+                    // 如果正在导航，将地图中心移动到当前位置
+                    if (navigationActive) {
+                        map.panTo(r.point);
+                    }
+                }
+            });
+        }
+
+        // 打开聊天窗口
+        async function openChatWindow(user) {
+            if (!currentUser) {
+                alert('请先登录');
+                return;
+            }
+
+            currentChatUser = user;
+            const chatWindow = document.getElementById('chat-window');
+            const chatContactName = document.getElementById('chat-contact-name');
+            const chatMessages = document.getElementById('chat-messages');
+
+            chatContactName.textContent = `与 ${user.name} 聊天`;
+            chatMessages.innerHTML = '';
+
+            try {
+                // 加载历史消息
+                const response = await API.getMessages(user._id);
+                response.messages.forEach(msg => {
+                    const type = msg.senderId === currentUser._id ? 'sent' : 'received';
+                    displayMessage(msg.content, type, msg.createdAt, msg.isVoice || false, msg.duration || 0);
+                });
+            } catch (error) {
+                console.error('加载聊天记录失败:', error);
+                chatMessages.innerHTML = '<div class="tips">加载聊天记录失败</div>';
+            }
+
+            chatWindow.classList.add('active');
+        }
+
+        // 关闭聊天窗口
+        function closeChatWindow() {
+            const chatWindow = document.getElementById('chat-window');
+            chatWindow.classList.remove('active');
+            currentChatUser = null;
+        }
+
+        // 根据用户ID打开聊天
+        function openChatWithUser(userId) {
+            const user = userCache.get(userId);
+            if (user) {
+                openChatWindow(user);
+            } else {
+                alert('用户信息未加载，请刷新后重试');
+            }
+        }
+
+        // 发送消息
+        function sendMessage() {
+            const input = document.getElementById('chat-input');
+            const content = input.value.trim();
+
+            if (!content || !currentChatUser) return;
+
+            if (!socket || !socket.connected) {
+                alert('未连接到服务器，请刷新页面重试');
+                return;
+            }
+
+            // 通过Socket.io发送消息
+            socket.emit('send_message', {
+                receiverId: currentChatUser._id,
+                content: content
+            });
+
+            // 显示消息
+            displayMessage(content, 'sent');
+
+            input.value = '';
+        }
+
+        // 显示消息
+        function displayMessage(content, type, timestamp, isVoice = false, duration = 0) {
+            const chatMessages = document.getElementById('chat-messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+
+            if (isVoice) {
+                // 语音消息
+                const voiceDiv = document.createElement('div');
+                voiceDiv.className = 'voice-message';
+                voiceDiv.innerHTML = `
+                    <button class="voice-play-btn" onclick="playVoiceMessage('${content}')">▶</button>
+                    <span class="voice-duration">${duration}"</span>
+                `;
+                messageDiv.appendChild(voiceDiv);
+            } else {
+                // 文本消息
+                const bubble = document.createElement('div');
+                bubble.className = 'message-bubble';
+                bubble.textContent = content;
+                messageDiv.appendChild(bubble);
+            }
+
+            const time = document.createElement('div');
+            time.className = 'message-time';
+            time.textContent = timestamp ? new Date(timestamp).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+
+            messageDiv.appendChild(time);
+            chatMessages.appendChild(messageDiv);
+
+            // 滚动到底部
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // 切换语音录制
+        async function toggleVoiceRecording() {
+            if (!currentChatUser) {
+                alert('请先打开聊天窗口');
+                return;
+            }
+
+            if (isRecording) {
+                // 停止录音
+                stopRecording();
+            } else {
+                // 开始录音
+                await startRecording();
+            }
+        }
+
+        // 开始录音
+        async function startRecording() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+                recordingStartTime = Date.now();
+
+                mediaRecorder.ondataavailable = (event) => {
+                    audioChunks.push(event.data);
+                };
+
+                mediaRecorder.onstop = async () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                    const duration = Math.round((Date.now() - recordingStartTime) / 1000);
+
+                    // 转换为base64
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        const base64Audio = reader.result;
+                        sendVoiceMessage(base64Audio, duration);
+                    };
+                    reader.readAsDataURL(audioBlob);
+
+                    // 停止所有音频轨道
+                    stream.getTracks().forEach(track => track.stop());
+                };
+
+                mediaRecorder.start();
+                isRecording = true;
+
+                // 更新UI
+                const voiceBtn = document.getElementById('voice-btn');
+                const voiceIcon = document.getElementById('voice-icon');
+                const voiceText = document.getElementById('voice-text');
+                voiceBtn.classList.add('recording');
+                voiceIcon.textContent = '⏹';
+                voiceText.textContent = '停止';
+
+            } catch (error) {
+                alert('无法访问麦克风，请检查权限设置');
+                console.error('录音错误:', error);
+            }
+        }
+
+        // 停止录音
+        function stopRecording() {
+            if (mediaRecorder && isRecording) {
+                mediaRecorder.stop();
+                isRecording = false;
+
+                // 更新UI
+                const voiceBtn = document.getElementById('voice-btn');
+                const voiceIcon = document.getElementById('voice-icon');
+                const voiceText = document.getElementById('voice-text');
+                voiceBtn.classList.remove('recording');
+                voiceIcon.textContent = '🎤';
+                voiceText.textContent = '语音';
+            }
+        }
+
+        // 发送语音消息
+        function sendVoiceMessage(audioData, duration) {
+            if (!currentChatUser) return;
+
+            if (!socket || !socket.connected) {
+                alert('未连接到服务器，请刷新页面重试');
+                return;
+            }
+
+            // 通过Socket.io发送语音消息
+            socket.emit('send_message', {
+                receiverId: currentChatUser._id,
+                content: audioData,
+                isVoice: true,
+                duration: duration
+            });
+
+            // 显示消息
+            displayMessage(audioData, 'sent', null, true, duration);
+        }
+
+        // 播放语音消息
+        function playVoiceMessage(audioData) {
+            const audio = new Audio(audioData);
+            audio.play().catch(error => {
+                console.error('播放失败:', error);
+                alert('语音播放失败');
+            });
+        }
+
+        // 侧边栏拖拽功能
+        function initSidebarDrag() {
+            const sidebar = document.getElementById('sidebar');
+            const handle = document.getElementById('sidebar-handle');
+            let startY = 0;
+            let startHeight = 0;
+            let isDragging = false;
+
+            handle.addEventListener('touchstart', (e) => {
+                isDragging = true;
+                startY = e.touches[0].clientY;
+                startHeight = sidebar.offsetHeight;
+                sidebar.style.transition = 'none';
+            });
+
+            document.addEventListener('touchmove', (e) => {
+                if (!isDragging) return;
+
+                const deltaY = startY - e.touches[0].clientY;
+                const newHeight = startHeight + deltaY;
+                const vh = window.innerHeight;
+
+                // 限制高度在 60px 到 80vh 之间
+                if (newHeight >= 60 && newHeight <= vh * 0.8) {
+                    sidebar.style.height = newHeight + 'px';
+                    sidebar.style.maxHeight = newHeight + 'px';
+                }
+            });
+
+            document.addEventListener('touchend', () => {
+                if (!isDragging) return;
+                isDragging = false;
+                sidebar.style.transition = 'height 0.3s ease';
+
+                const currentHeight = sidebar.offsetHeight;
+                const vh = window.innerHeight;
+
+                // 根据当前高度自动吸附到预设位置
+                if (currentHeight < vh * 0.2) {
+                    sidebar.classList.add('collapsed');
+                    sidebar.classList.remove('expanded');
+                    sidebar.style.height = '60px';
+                    sidebar.style.maxHeight = '60px';
+                } else if (currentHeight > vh * 0.6) {
+                    sidebar.classList.add('expanded');
+                    sidebar.classList.remove('collapsed');
+                    sidebar.style.height = '80vh';
+                    sidebar.style.maxHeight = '80vh';
+                } else {
+                    sidebar.classList.remove('expanded', 'collapsed');
+                    sidebar.style.height = '50vh';
+                    sidebar.style.maxHeight = '50vh';
+                }
+            });
+
+            // 双击标题栏切换展开/收起
+            handle.addEventListener('dblclick', () => {
+                if (sidebar.classList.contains('expanded')) {
+                    sidebar.classList.remove('expanded');
+                    sidebar.style.height = '50vh';
+                    sidebar.style.maxHeight = '50vh';
+                } else {
+                    sidebar.classList.add('expanded');
+                    sidebar.style.height = '80vh';
+                    sidebar.style.maxHeight = '80vh';
+                }
+            });
+        }
+
+        // 页面加载完成后的初始化
+        window.onload = async function() {
+            initMap();
+            initSidebarDrag();
+
+            // Check for existing token and auto-login
+            const token = TokenManager.getToken();
+            if (token) {
+                try {
+                    const response = await API.getCurrentUser();
+                    currentUser = response.user;
+                    currentUserType = currentUser.userType === 'volunteer' ? 'volunteer' : 'visually-impaired';
+
+                    document.getElementById('auth-modal').classList.add('hidden');
+                    initializeSocket();
+                    initializeApp();
+                } catch (error) {
+                    console.error('自动登录失败:', error);
+                    TokenManager.clearToken();
+                    // Show login modal (it's already visible by default)
+                }
+            }
+        };
+    </script>
+</body>
+</html>

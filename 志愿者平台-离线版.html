@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>滴滴打志愿者 - 陪跑陪护平台（离线版）</title>
+    <script type="text/javascript" src="https://webapi.amap.com/maps?v=2.0&key=e05099c758e3f6c76344ed4647cff54a"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft Yahei", sans-serif;
+        }
+        body {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        /* 地图容器样式 */
+        .map-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 50vh;
+            z-index: 1;
+        }
+        #amap {
+            width: 100%;
+            height: 100%;
+        }
+        /* 侧边栏样式 */
+        .sidebar {
+            position: fixed;
+            bottom: 60px;
+            left: 0;
+            right: 0;
+            width: 100%;
+            height: calc(50vh - 60px);
+            padding: 15px;
+            background: #f8f9fa;
+            border-top: 2px solid #dee2e6;
+            overflow-y: auto;
+            z-index: 999;
+        }
+        .sidebar h2 {
+            color: #212529;
+            margin-bottom: 15px;
+            font-size: 16px;
+            text-align: center;
+        }
+        /* 底部导航栏 */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 60px;
+            background: white;
+            border-top: 1px solid #dee2e6;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 1000;
+        }
+        .nav-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 8px;
+        }
+        .nav-item.active {
+            color: #007bff;
+        }
+        .nav-icon {
+            font-size: 24px;
+            margin-bottom: 4px;
+        }
+        .nav-label {
+            font-size: 12px;
+        }
+        /* 表单样式 */
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 14px;
+            color: #495057;
+        }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .btn {
+            width: 100%;
+            padding: 12px 0;
+            border: none;
+            border-radius: 4px;
+            background: #007bff;
+            color: white;
+            font-size: 14px;
+            cursor: pointer;
+            margin-bottom: 10px;
+            min-height: 44px;
+        }
+        .btn:active {
+            background: #0056b3;
+        }
+        /* 需求卡片 */
+        .demand-card {
+            background: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .demand-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .demand-type {
+            background: #007bff;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        .demand-status {
+            font-size: 12px;
+            color: #6c757d;
+        }
+        .demand-content {
+            margin-bottom: 10px;
+        }
+        .demand-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: #6c757d;
+        }
+        /* 登录/注册模态框 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 10000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.show {
+            display: flex;
+        }
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 400px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        .modal-tab {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+        }
+        .modal-tab.active {
+            border-bottom-color: #007bff;
+            color: #007bff;
+        }
+        .auth-form {
+            display: none;
+        }
+        .auth-form.active {
+            display: block;
+        }
+        .error-message {
+            color: #dc3545;
+            font-size: 12px;
+            margin-top: 5px;
+            display: none;
+        }
+        .error-message.show {
+            display: block;
+        }
+        /* 个人信息页面 */
+        .profile-page {
+            display: none;
+            padding: 20px;
+        }
+        .profile-page.active {
+            display: block;
+        }
+        .profile-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .profile-avatar {
+            font-size: 60px;
+            margin-bottom: 10px;
+        }
+        .profile-name {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .profile-type {
+            color: #6c757d;
+            font-size: 14px;
+        }
+        .profile-info {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .info-item:last-child {
+            border-bottom: none;
+        }
+        .info-label {
+            color: #6c757d;
+        }
+        .info-value {
+            font-weight: bold;
+        }
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <!-- 地图容器 -->
+    <div class="map-container">
+        <div id="amap"></div>
+    </div>
+
+    <!-- 侧边栏 - 需求列表 -->
+    <div class="sidebar" id="demand-sidebar">
+        <h2>附近需求</h2>
+        <div id="demand-list"></div>
+    </div>
+
+    <!-- 侧边栏 - 发布需求 -->
+    <div class="sidebar hidden" id="publish-sidebar">
+        <h2>发布需求</h2>
+        <form id="publish-form">
+            <div class="form-group">
+                <label>需求类型</label>
+                <select id="demand-type" required>
+                    <option value="accompany">陪跑陪护</option>
+                    <option value="guide">导盲引路</option>
+                    <option value="read">读书读报</option>
+                    <option value="shop">购物协助</option>
+                    <option value="other">其他帮助</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>需求描述</label>
+                <textarea id="demand-desc" rows="3" required placeholder="请描述您的需求..."></textarea>
+            </div>
+            <div class="form-group">
+                <label>联系方式</label>
+                <input type="tel" id="demand-phone" required placeholder="请输入手机号">
+            </div>
+            <button type="submit" class="btn">发布需求</button>
+        </form>
+    </div>
+
+    <!-- 个人信息页面 -->
+    <div class="profile-page" id="profile-page">
+        <div class="profile-header">
+            <div class="profile-avatar" id="profile-avatar">👤</div>
+            <div class="profile-name" id="profile-name">未登录</div>
+            <div class="profile-type" id="profile-type"></div>
+        </div>
+        <div class="profile-info">
+            <div class="info-item">
+                <span class="info-label">用户名</span>
+                <span class="info-value" id="info-username">-</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">手机号</span>
+                <span class="info-value" id="info-phone">-</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">性别</span>
+                <span class="info-value" id="info-gender">-</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">年龄</span>
+                <span class="info-value" id="info-age">-</span>
+            </div>
+        </div>
+        <button class="btn" onclick="logout()">退出登录</button>
+    </div>
+
+    <!-- 底部导航栏 -->
+    <div class="bottom-nav">
+        <div class="nav-item active" onclick="switchPage('home')">
+            <div class="nav-icon">🏠</div>
+            <div class="nav-label">首页</div>
+        </div>
+        <div class="nav-item" onclick="switchPage('publish')">
+            <div class="nav-icon">➕</div>
+            <div class="nav-label">发布</div>
+        </div>
+        <div class="nav-item" onclick="switchPage('profile')">
+            <div class="nav-icon">👤</div>
+            <div class="nav-label">我的</div>
+        </div>
+    </div>
+
+    <!-- 登录/注册模态框 -->
+    <div class="modal" id="auth-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-tab active" onclick="switchAuthTab('login')">登录</div>
+                <div class="modal-tab" onclick="switchAuthTab('register')">注册</div>
+            </div>
+
+            <!-- 登录表单 -->
+            <form class="auth-form active" id="login-form" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input type="text" id="login-username" required>
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="login-password" required>
+                </div>
+                <div class="error-message" id="login-error"></div>
+                <button type="submit" class="btn">登录</button>
+            </form>
+
+            <!-- 注册表单 -->
+            <form class="auth-form" id="register-form" onsubmit="handleRegister(event)">
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input type="text" id="register-username" required minlength="3">
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="register-password" required minlength="6">
+                </div>
+                <div class="form-group">
+                    <label>姓名</label>
+                    <input type="text" id="register-name" required>
+                </div>
+                <div class="form-group">
+                    <label>手机号</label>
+                    <input type="tel" id="register-phone" required>
+                </div>
+                <div class="form-group">
+                    <label>性别</label>
+                    <select id="register-gender" required>
+                        <option value="male">男</option>
+                        <option value="female">女</option>
+                        <option value="other">其他</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>年龄</label>
+                    <input type="number" id="register-age" required min="1" max="120">
+                </div>
+                <div class="form-group">
+                    <label>用户类型</label>
+                    <select id="register-usertype" required>
+                        <option value="visuallyImpaired">视障用户</option>
+                        <option value="volunteer">志愿者</option>
+                    </select>
+                </div>
+                <div class="error-message" id="register-error"></div>
+                <button type="submit" class="btn">注册</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let map = null;
+        let currentUser = null;
+        let markers = [];
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initMap();
+            checkLogin();
+            loadDemands();
+        });
+
+        // 初始化地图
+        function initMap() {
+            map = new AMap.Map('amap', {
+                zoom: 15,
+                center: [116.397428, 39.90923]
+            });
+
+            // 获取当前位置
+            map.plugin('AMap.Geolocation', function() {
+                const geolocation = new AMap.Geolocation({
+                    enableHighAccuracy: true,
+                    timeout: 10000
+                });
+
+                geolocation.getCurrentPosition(function(status, result) {
+                    if (status === 'complete') {
+                        map.setCenter([result.position.lng, result.position.lat]);
+                        addMarker(result.position.lng, result.position.lat, '我的位置', 'blue');
+                    }
+                });
+            });
+        }
+
+        // 添加地图标记
+        function addMarker(lng, lat, title, color = 'red') {
+            const marker = new AMap.Marker({
+                position: [lng, lat],
+                title: title
+            });
+            marker.setMap(map);
+            markers.push(marker);
+            return marker;
+        }
+
+        // 检查登录状态
+        function checkLogin() {
+            const userStr = localStorage.getItem('currentUser');
+            if (userStr) {
+                currentUser = JSON.parse(userStr);
+                updateProfileUI();
+            } else {
+                showAuthModal();
+            }
+        }
+
+        // 显示登录模态框
+        function showAuthModal() {
+            document.getElementById('auth-modal').classList.add('show');
+        }
+
+        // 隐藏登录模态框
+        function hideAuthModal() {
+            document.getElementById('auth-modal').classList.remove('show');
+        }
+
+        // 切换登录/注册标签
+        function switchAuthTab(tab) {
+            const tabs = document.querySelectorAll('.modal-tab');
+            const forms = document.querySelectorAll('.auth-form');
+
+            tabs.forEach(t => t.classList.remove('active'));
+            forms.forEach(f => f.classList.remove('active'));
+
+            if (tab === 'login') {
+                tabs[0].classList.add('active');
+                document.getElementById('login-form').classList.add('active');
+            } else {
+                tabs[1].classList.add('active');
+                document.getElementById('register-form').classList.add('active');
+            }
+        }
+
+        // 处理登录
+        function handleLogin(event) {
+            event.preventDefault();
+
+            const username = document.getElementById('login-username').value;
+            const password = document.getElementById('login-password').value;
+
+            // 从localStorage获取用户数据
+            const users = JSON.parse(localStorage.getItem('users') || '[]');
+            const user = users.find(u => u.username === username && u.password === password);
+
+            if (user) {
+                currentUser = user;
+                localStorage.setItem('currentUser', JSON.stringify(user));
+                hideAuthModal();
+                updateProfileUI();
+                alert('登录成功！');
+            } else {
+                showError('login-error', '用户名或密码错误');
+            }
+        }
+
+        // 处理注册
+        function handleRegister(event) {
+            event.preventDefault();
+
+            const username = document.getElementById('register-username').value;
+            const password = document.getElementById('register-password').value;
+            const name = document.getElementById('register-name').value;
+            const phone = document.getElementById('register-phone').value;
+            const gender = document.getElementById('register-gender').value;
+            const age = document.getElementById('register-age').value;
+            const userType = document.getElementById('register-usertype').value;
+
+            // 检查用户名是否已存在
+            const users = JSON.parse(localStorage.getItem('users') || '[]');
+            if (users.find(u => u.username === username)) {
+                showError('register-error', '用户名已存在');
+                return;
+            }
+
+            // 创建新用户
+            const newUser = {
+                id: Date.now(),
+                username,
+                password,
+                name,
+                phone,
+                gender,
+                age: parseInt(age),
+                userType,
+                avatar: userType === 'volunteer' ? '🙋' : '👤',
+                createdAt: new Date().toISOString()
+            };
+
+            users.push(newUser);
+            localStorage.setItem('users', JSON.stringify(users));
+
+            currentUser = newUser;
+            localStorage.setItem('currentUser', JSON.stringify(newUser));
+
+            hideAuthModal();
+            updateProfileUI();
+            alert('注册成功！');
+        }
+
+        // 显示错误信息
+        function showError(elementId, message) {
+            const errorEl = document.getElementById(elementId);
+            errorEl.textContent = message;
+            errorEl.classList.add('show');
+            setTimeout(() => {
+                errorEl.classList.remove('show');
+            }, 3000);
+        }
+
+        // 更新个人信息UI
+        function updateProfileUI() {
+            if (!currentUser) return;
+
+            document.getElementById('profile-avatar').textContent = currentUser.avatar;
+            document.getElementById('profile-name').textContent = currentUser.name;
+            document.getElementById('profile-type').textContent =
+                currentUser.userType === 'volunteer' ? '志愿者' : '视障用户';
+            document.getElementById('info-username').textContent = currentUser.username;
+            document.getElementById('info-phone').textContent = currentUser.phone;
+            document.getElementById('info-gender').textContent =
+                currentUser.gender === 'male' ? '男' : currentUser.gender === 'female' ? '女' : '其他';
+            document.getElementById('info-age').textContent = currentUser.age + '岁';
+        }
+
+        // 退出登录
+        function logout() {
+            if (confirm('确定要退出登录吗？')) {
+                localStorage.removeItem('currentUser');
+                currentUser = null;
+                showAuthModal();
+                switchPage('home');
+            }
+        }
+
+        // 切换页面
+        function switchPage(page) {
+            // 更新导航栏
+            const navItems = document.querySelectorAll('.nav-item');
+            navItems.forEach(item => item.classList.remove('active'));
+
+            // 隐藏所有侧边栏和页面
+            document.getElementById('demand-sidebar').classList.add('hidden');
+            document.getElementById('publish-sidebar').classList.add('hidden');
+            document.getElementById('profile-page').classList.remove('active');
+            document.querySelector('.map-container').classList.remove('hidden');
+
+            if (page === 'home') {
+                navItems[0].classList.add('active');
+                document.getElementById('demand-sidebar').classList.remove('hidden');
+                loadDemands();
+            } else if (page === 'publish') {
+                if (!currentUser) {
+                    alert('请先登录');
+                    showAuthModal();
+                    return;
+                }
+                navItems[1].classList.add('active');
+                document.getElementById('publish-sidebar').classList.remove('hidden');
+            } else if (page === 'profile') {
+                if (!currentUser) {
+                    alert('请先登录');
+                    showAuthModal();
+                    return;
+                }
+                navItems[2].classList.add('active');
+                document.querySelector('.map-container').classList.add('hidden');
+                document.getElementById('profile-page').classList.add('active');
+            }
+        }
+
+        // 加载需求列表
+        function loadDemands() {
+            const demands = JSON.parse(localStorage.getItem('demands') || '[]');
+            const demandList = document.getElementById('demand-list');
+
+            if (demands.length === 0) {
+                demandList.innerHTML = '<p style="text-align:center;color:#6c757d;padding:20px;">暂无需求</p>';
+                return;
+            }
+
+            demandList.innerHTML = demands.map(demand => `
+                <div class="demand-card">
+                    <div class="demand-header">
+                        <span class="demand-type">${getDemandTypeName(demand.type)}</span>
+                        <span class="demand-status">发布于 ${formatTime(demand.createdAt)}</span>
+                    </div>
+                    <div class="demand-content">${demand.description}</div>
+                    <div class="demand-footer">
+                        <span>👤 ${demand.userName}</span>
+                        <span>📞 ${demand.phone}</span>
+                    </div>
+                </div>
+            `).join('');
+
+            // 在地图上显示需求标记
+            clearMarkers();
+            demands.forEach(demand => {
+                if (demand.location) {
+                    addMarker(demand.location.lng, demand.location.lat, demand.description);
+                }
+            });
+        }
+
+        // 清除地图标记
+        function clearMarkers() {
+            markers.forEach(marker => marker.setMap(null));
+            markers = [];
+        }
+
+        // 获取需求类型名称
+        function getDemandTypeName(type) {
+            const types = {
+                'accompany': '陪跑陪护',
+                'guide': '导盲引路',
+                'read': '读书读报',
+                'shop': '购物协助',
+                'other': '其他帮助'
+            };
+            return types[type] || type;
+        }
+
+        // 格式化时间
+        function formatTime(isoString) {
+            const date = new Date(isoString);
+            const now = new Date();
+            const diff = now - date;
+            const minutes = Math.floor(diff / 60000);
+            const hours = Math.floor(diff / 3600000);
+            const days = Math.floor(diff / 86400000);
+
+            if (minutes < 1) return '刚刚';
+            if (minutes < 60) return minutes + '分钟前';
+            if (hours < 24) return hours + '小时前';
+            if (days < 7) return days + '天前';
+            return date.toLocaleDateString();
+        }
+
+        // 处理发布需求
+        document.getElementById('publish-form').addEventListener('submit', function(event) {
+            event.preventDefault();
+
+            if (!currentUser) {
+                alert('请先登录');
+                return;
+            }
+
+            const type = document.getElementById('demand-type').value;
+            const description = document.getElementById('demand-desc').value;
+            const phone = document.getElementById('demand-phone').value;
+
+            // 获取当前位置
+            map.plugin('AMap.Geolocation', function() {
+                const geolocation = new AMap.Geolocation({
+                    enableHighAccuracy: true,
+                    timeout: 10000
+                });
+
+                geolocation.getCurrentPosition(function(status, result) {
+                    let location = null;
+                    if (status === 'complete') {
+                        location = {
+                            lng: result.position.lng,
+                            lat: result.position.lat
+                        };
+                    }
+
+                    // 创建需求
+                    const demand = {
+                        id: Date.now(),
+                        type,
+                        description,
+                        phone,
+                        userId: currentUser.id,
+                        userName: currentUser.name,
+                        location,
+                        createdAt: new Date().toISOString()
+                    };
+
+                    // 保存到localStorage
+                    const demands = JSON.parse(localStorage.getItem('demands') || '[]');
+                    demands.unshift(demand);
+                    localStorage.setItem('demands', JSON.stringify(demands));
+
+                    // 清空表单
+                    document.getElementById('publish-form').reset();
+
+                    alert('发布成功！');
+                    switchPage('home');
+                });
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>志愿者平台 - 手机端效果图</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: "Microsoft Yahei", sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .mockup-container {
+            display: flex;
+            gap: 40px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .phone-frame {
+            width: 375px;
+            height: 812px;
+            background: #1a1a1a;
+            border-radius: 40px;
+            padding: 15px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            position: relative;
+        }
+        .phone-notch {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 150px;
+            height: 30px;
+            background: #1a1a1a;
+            border-radius: 0 0 20px 20px;
+            z-index: 10;
+        }
+        .phone-screen {
+            width: 100%;
+            height: 100%;
+            background: white;
+            border-radius: 30px;
+            overflow: hidden;
+            position: relative;
+        }
+        .screen-title {
+            position: absolute;
+            bottom: -50px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        /* 模拟界面内容 */
+        .demo-screen {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+        .demo-map {
+            flex: 1;
+            background: linear-gradient(180deg, #a8e6cf 0%, #dcedc1 100%);
+            position: relative;
+        }
+        .demo-marker {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background: #dc3545;
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+        .demo-marker.blue {
+            background: #007bff;
+            top: 50%;
+            left: 50%;
+        }
+        .demo-marker.red1 {
+            background: #dc3545;
+            top: 30%;
+            left: 40%;
+        }
+        .demo-marker.red2 {
+            background: #dc3545;
+            top: 60%;
+            left: 65%;
+        }
+        /* 个人头像 */
+        .demo-avatar {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            width: 40px;
+            height: 40px;
+            background: white;
+            border-radius: 50%;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            cursor: pointer;
+            z-index: 100;
+        }
+        .demo-avatar-notification {
+            position: absolute;
+            top: -2px;
+            right: -2px;
+            width: 12px;
+            height: 12px;
+            background: #dc3545;
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+        /* 个人信息面板 */
+        .demo-profile-panel {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: white;
+            z-index: 200;
+            display: none;
+            flex-direction: column;
+        }
+        .demo-profile-panel.active {
+            display: flex;
+        }
+        .demo-profile-header {
+            padding: 15px;
+            background: #007bff;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .demo-profile-avatar {
+            width: 60px;
+            height: 60px;
+            background: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+        }
+        .demo-profile-info {
+            flex: 1;
+        }
+        .demo-profile-name {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .demo-profile-points {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        .demo-profile-close {
+            font-size: 24px;
+            cursor: pointer;
+        }
+        .demo-profile-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+        }
+        .demo-profile-section {
+            margin-bottom: 20px;
+        }
+        .demo-profile-section-title {
+            font-size: 14px;
+            font-weight: bold;
+            color: #212529;
+            margin-bottom: 10px;
+            padding-bottom: 5px;
+            border-bottom: 2px solid #007bff;
+        }
+        .demo-contact-item {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .demo-contact-avatar {
+            width: 45px;
+            height: 45px;
+            background: #007bff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 18px;
+        }
+        .demo-contact-info {
+            flex: 1;
+        }
+        .demo-contact-name {
+            font-size: 13px;
+            font-weight: bold;
+            margin-bottom: 3px;
+        }
+        .demo-contact-message {
+            font-size: 11px;
+            color: #6c757d;
+        }
+        .demo-contact-badge {
+            background: #dc3545;
+            color: white;
+            border-radius: 10px;
+            padding: 2px 8px;
+            font-size: 11px;
+        }
+        .demo-stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .demo-stat-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .demo-stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #007bff;
+            margin-bottom: 5px;
+        }
+        .demo-stat-label {
+            font-size: 11px;
+            color: #6c757d;
+        }
+        .demo-nav-controls {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .demo-nav-btn {
+            background: white;
+            padding: 6px 10px;
+            border-radius: 4px;
+            font-size: 11px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        .demo-sidebar {
+            height: 40%;
+            background: #f8f9fa;
+            border-top: 2px solid #dee2e6;
+            padding: 15px;
+            overflow-y: auto;
+            position: relative;
+        }
+        .demo-sidebar h2 {
+            font-size: 14px;
+            margin-bottom: 15px;
+            text-align: center;
+            color: #212529;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #dee2e6;
+            position: relative;
+        }
+        .demo-sidebar h2::after {
+            content: '▲';
+            position: absolute;
+            right: 10px;
+            font-size: 12px;
+        }
+        .demo-user-type {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+        .demo-user-btn {
+            flex: 1;
+            padding: 6px 0;
+            border: 1px solid #007bff;
+            border-radius: 4px;
+            background: white;
+            color: #007bff;
+            font-size: 11px;
+            text-align: center;
+        }
+        .demo-user-btn.active {
+            background: #007bff;
+            color: white;
+        }
+        .demo-form-group {
+            margin-bottom: 12px;
+        }
+        .demo-label {
+            font-size: 11px;
+            color: #495057;
+            margin-bottom: 4px;
+        }
+        .demo-select {
+            width: 100%;
+            padding: 6px 8px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 11px;
+            background: white;
+        }
+        .demo-btn {
+            width: 100%;
+            padding: 8px 0;
+            background: #007bff;
+            color: white;
+            border-radius: 4px;
+            font-size: 12px;
+            text-align: center;
+            margin-bottom: 8px;
+        }
+        .demo-demand-item {
+            background: white;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+            border: 1px solid #dee2e6;
+        }
+        .demo-demand-item h4 {
+            font-size: 11px;
+            margin-bottom: 5px;
+        }
+        .demo-demand-item p {
+            font-size: 10px;
+            color: #6c757d;
+            margin-bottom: 3px;
+        }
+        /* 聊天窗口演示 */
+        .demo-chat {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 60%;
+            background: white;
+            border-radius: 8px 8px 0 0;
+            box-shadow: 0 -4px 15px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+        }
+        .demo-chat-header {
+            padding: 12px;
+            background: #007bff;
+            color: white;
+            border-radius: 8px 8px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .demo-chat-header h3 {
+            font-size: 14px;
+            margin: 0;
+        }
+        .demo-chat-close {
+            font-size: 18px;
+            cursor: pointer;
+        }
+        .demo-chat-messages {
+            flex: 1;
+            padding: 12px;
+            background: #f8f9fa;
+            overflow-y: auto;
+        }
+        .demo-message {
+            margin-bottom: 10px;
+        }
+        .demo-message-bubble {
+            display: inline-block;
+            padding: 8px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            max-width: 70%;
+        }
+        .demo-message.sent {
+            text-align: right;
+        }
+        .demo-message.sent .demo-message-bubble {
+            background: #007bff;
+            color: white;
+        }
+        .demo-message.received .demo-message-bubble {
+            background: white;
+            border: 1px solid #dee2e6;
+        }
+        .demo-chat-input {
+            padding: 12px;
+            border-top: 1px solid #dee2e6;
+            display: flex;
+            gap: 8px;
+        }
+        .demo-chat-input input {
+            flex: 1;
+            padding: 6px 10px;
+            border: 1px solid #ced4da;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+        .demo-chat-input button {
+            padding: 6px 15px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="mockup-container">
+        <!-- 场景1: 志愿者视图 - 查看需求 -->
+        <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div class="phone-screen">
+                <div class="demo-screen">
+                    <div class="demo-map">
+                        <!-- 个人头像 -->
+                        <div class="demo-avatar" onclick="toggleProfile(this)">
+                            👤
+                            <div class="demo-avatar-notification"></div>
+                        </div>
+                        <div class="demo-marker blue"></div>
+                        <div class="demo-marker red1"></div>
+                        <div class="demo-marker red2"></div>
+                        <div class="demo-nav-controls">
+                            <div class="demo-nav-btn">📍 定位</div>
+                            <div class="demo-nav-btn">🚀 导航</div>
+                        </div>
+                    </div>
+                    <!-- 个人信息面板 -->
+                    <div class="demo-profile-panel">
+                        <div class="demo-profile-header">
+                            <div class="demo-profile-avatar">👤</div>
+                            <div class="demo-profile-info">
+                                <div class="demo-profile-name">志愿者小李</div>
+                                <div class="demo-profile-points">⭐ 积分：15分 | 接单：15次</div>
+                            </div>
+                            <div class="demo-profile-close" onclick="toggleProfile(this)">×</div>
+                        </div>
+                        <div class="demo-profile-content">
+                            <div class="demo-profile-section">
+                                <div class="demo-profile-section-title">📊 我的统计</div>
+                                <div class="demo-stats-grid">
+                                    <div class="demo-stat-card">
+                                        <div class="demo-stat-value">15</div>
+                                        <div class="demo-stat-label">接单次数</div>
+                                    </div>
+                                    <div class="demo-stat-card">
+                                        <div class="demo-stat-value">15</div>
+                                        <div class="demo-stat-label">累计积分</div>
+                                    </div>
+                                    <div class="demo-stat-card">
+                                        <div class="demo-stat-value">3</div>
+                                        <div class="demo-stat-label">长期关系</div>
+                                    </div>
+                                    <div class="demo-stat-card">
+                                        <div class="demo-stat-value">98%</div>
+                                        <div class="demo-stat-label">好评率</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="demo-profile-section">
+                                <div class="demo-profile-section-title">💬 长期联系对象</div>
+                                <div class="demo-contact-item">
+                                    <div class="demo-contact-avatar">👦</div>
+                                    <div class="demo-contact-info">
+                                        <div class="demo-contact-name">盲童小明（5年）</div>
+                                        <div class="demo-contact-message">您好，明天下午5点可以吗？</div>
+                                    </div>
+                                    <div class="demo-contact-badge">2</div>
+                                </div>
+                                <div class="demo-contact-item">
+                                    <div class="demo-contact-avatar">👨</div>
+                                    <div class="demo-contact-info">
+                                        <div class="demo-contact-name">视障用户张先生（10年）</div>
+                                        <div class="demo-contact-message">谢谢您的帮助！</div>
+                                    </div>
+                                </div>
+                                <div class="demo-contact-item">
+                                    <div class="demo-contact-avatar">👩</div>
+                                    <div class="demo-contact-info">
+                                        <div class="demo-contact-name">视障用户李女士（5年）</div>
+                                        <div class="demo-contact-message">周末见！</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="demo-sidebar">
+                        <h2>滴滴打志愿者</h2>
+                        <div class="demo-user-type">
+                            <div class="demo-user-btn">视障用户</div>
+                            <div class="demo-user-btn active">志愿者</div>
+                        </div>
+                        <div class="demo-form-group">
+                            <div class="demo-label">是否已完成培训</div>
+                            <div class="demo-select">是</div>
+                        </div>
+                        <div class="demo-btn">刷新周边需求</div>
+                        <div class="demo-demand-item">
+                            <h4>📌 需求类型：跑步</h4>
+                            <p>📏 距离：0.5公里</p>
+                            <p>💬 描述：盲童，每天下午5点...</p>
+                            <div class="demo-btn" style="font-size: 11px; padding: 6px 0;">接单</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="screen-title">志愿者查看需求</div>
+        </div>
+
+        <!-- 场景2: 聊天界面 -->
+        <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div class="phone-screen">
+                <div class="demo-screen">
+                    <div class="demo-map">
+                        <!-- 个人头像 -->
+                        <div class="demo-avatar" onclick="toggleProfile(this)">
+                            👤
+                            <div class="demo-avatar-notification"></div>
+                        </div>
+                        <div class="demo-marker blue"></div>
+                        <div class="demo-marker red1"></div>
+                        <div class="demo-nav-controls">
+                            <div class="demo-nav-btn">📍 定位</div>
+                        </div>
+                    </div>
+                    <!-- 个人信息面板 -->
+                    <div class="demo-profile-panel">
+                        <div class="demo-profile-header">
+                            <div class="demo-profile-avatar">👤</div>
+                            <div class="demo-profile-info">
+                                <div class="demo-profile-name">志愿者小李</div>
+                                <div class="demo-profile-points">⭐ 积分：15分 | 接单：15次</div>
+                            </div>
+                            <div class="demo-profile-close" onclick="toggleProfile(this)">×</div>
+                        </div>
+                        <div class="demo-profile-content">
+                            <div class="demo-profile-section">
+                                <div class="demo-profile-section-title">📊 我的统计</div>
+                                <div class="demo-stats-grid">
+                                    <div class="demo-stat-card">
+                                        <div class="demo-stat-value">15</div>
+                                        <div class="demo-stat-label">接单次数</div>
+                                    </div>
+                                    <div class="demo-stat-card">
+                                        <div class="demo-stat-value">15</div>
+                                        <div class="demo-stat-label">累计积分</div>
+                                    </div>
+                                    <div class="demo-stat-card">
+                                        <div class="demo-stat-value">3</div>
+                                        <div class="demo-stat-label">长期关系</div>
+                                    </div>
+                                    <div class="demo-stat-card">
+                                        <div class="demo-stat-value">98%</div>
+                                        <div class="demo-stat-label">好评率</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="demo-profile-section">
+                                <div class="demo-profile-section-title">💬 长期联系对象</div>
+                                <div class="demo-contact-item">
+                                    <div class="demo-contact-avatar">👦</div>
+                                    <div class="demo-contact-info">
+                                        <div class="demo-contact-name">盲童小明（5年）</div>
+                                        <div class="demo-contact-message">您好，明天下午5点可以吗？</div>
+                                    </div>
+                                    <div class="demo-contact-badge">2</div>
+                                </div>
+                                <div class="demo-contact-item">
+                                    <div class="demo-contact-avatar">👨</div>
+                                    <div class="demo-contact-info">
+                                        <div class="demo-contact-name">视障用户张先生（10年）</div>
+                                        <div class="demo-contact-message">谢谢您的帮助！</div>
+                                    </div>
+                                </div>
+                                <div class="demo-contact-item">
+                                    <div class="demo-contact-avatar">👩</div>
+                                    <div class="demo-contact-info">
+                                        <div class="demo-contact-name">视障用户李女士（5年）</div>
+                                        <div class="demo-contact-message">周末见！</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="demo-chat">
+                        <div class="demo-chat-header">
+                            <h3>与 盲童小明 对话</h3>
+                            <div class="demo-chat-close">×</div>
+                        </div>
+                        <div class="demo-chat-messages">
+                            <div class="demo-message received">
+                                <div class="demo-message-bubble">您好！我是盲童小明，感谢您接单！</div>
+                            </div>
+                            <div class="demo-message sent">
+                                <div class="demo-message-bubble">您好，我马上到您的位置</div>
+                            </div>
+                            <div class="demo-message received">
+                                <div class="demo-message-bubble">好的，我明白了</div>
+                            </div>
+                            <div class="demo-message sent">
+                                <div class="demo-message-bubble">大约5分钟后到达</div>
+                            </div>
+                        </div>
+                        <div class="demo-chat-input">
+                            <input type="text" placeholder="输入消息...">
+                            <button>发送</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="screen-title">志愿者与用户对话</div>
+        </div>
+
+        <!-- 场景3: 视障用户视图 -->
+        <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div class="phone-screen">
+                <div class="demo-screen">
+                    <div class="demo-map">
+                        <!-- 个人头像 -->
+                        <div class="demo-avatar" onclick="toggleProfile(this)">
+                            👤
+                        </div>
+                        <div class="demo-marker blue"></div>
+                        <div class="demo-nav-controls">
+                            <div class="demo-nav-btn">📍 定位</div>
+                        </div>
+                    </div>
+                    <!-- 个人信息面板 -->
+                    <div class="demo-profile-panel">
+                        <div class="demo-profile-header">
+                            <div class="demo-profile-avatar">👤</div>
+                            <div class="demo-profile-info">
+                                <div class="demo-profile-name">视障用户小王</div>
+                                <div class="demo-profile-points">⭐ 发布需求：8次</div>
+                            </div>
+                            <div class="demo-profile-close" onclick="toggleProfile(this)">×</div>
+                        </div>
+                        <div class="demo-profile-content">
+                            <div class="demo-profile-section">
+                                <div class="demo-profile-section-title">📊 我的统计</div>
+                                <div class="demo-stats-grid">
+                                    <div class="demo-stat-card">
+                                        <div class="demo-stat-value">8</div>
+                                        <div class="demo-stat-label">发布需求</div>
+                                    </div>
+                                    <div class="demo-stat-card">
+                                        <div class="demo-stat-value">2</div>
+                                        <div class="demo-stat-label">长期志愿者</div>
+                                    </div>
+                                    <div class="demo-stat-card">
+                                        <div class="demo-stat-value">15</div>
+                                        <div class="demo-stat-label">服务次数</div>
+                                    </div>
+                                    <div class="demo-stat-card">
+                                        <div class="demo-stat-value">100%</div>
+                                        <div class="demo-stat-label">满意度</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="demo-profile-section">
+                                <div class="demo-profile-section-title">💬 我的志愿者</div>
+                                <div class="demo-contact-item">
+                                    <div class="demo-contact-avatar">👨</div>
+                                    <div class="demo-contact-info">
+                                        <div class="demo-contact-name">志愿者小李（5年）</div>
+                                        <div class="demo-contact-message">好的，我马上到</div>
+                                    </div>
+                                </div>
+                                <div class="demo-contact-item">
+                                    <div class="demo-contact-avatar">👩</div>
+                                    <div class="demo-contact-info">
+                                        <div class="demo-contact-name">志愿者小张（10年）</div>
+                                        <div class="demo-contact-message">周末见！</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="demo-sidebar">
+                        <h2>滴滴打志愿者</h2>
+                        <div class="demo-user-type">
+                            <div class="demo-user-btn active">视障用户</div>
+                            <div class="demo-user-btn">志愿者</div>
+                        </div>
+                        <div class="demo-form-group">
+                            <div class="demo-label">需求类型</div>
+                            <div class="demo-select">跑步</div>
+                        </div>
+                        <div class="demo-form-group">
+                            <div class="demo-label">需求描述（可选）</div>
+                            <div class="demo-select" style="height: 50px; padding-top: 6px;">每天下午5点想在小区跑步...</div>
+                        </div>
+                        <div class="demo-btn">发布需求（点亮位置）</div>
+                        <div style="margin-top: 15px;">
+                            <div style="font-size: 12px; font-weight: bold; margin-bottom: 8px;">已匹配的志愿者</div>
+                            <div style="background: white; padding: 8px; border-radius: 4px; font-size: 10px;">
+                                <div style="font-weight: bold; margin-bottom: 3px;">✅ 认证志愿者</div>
+                                <div style="color: #6c757d;">📅 长期陪护年限：5年</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="screen-title">视障用户发布需求</div>
+        </div>
+    </div>
+
+    <script>
+        function toggleProfile(element) {
+            // 找到最近的 demo-screen 父元素
+            const screen = element.closest('.demo-screen');
+            if (!screen) return;
+
+            // 找到该 screen 下的 profile panel
+            const profilePanel = screen.querySelector('.demo-profile-panel');
+            if (!profilePanel) return;
+
+            // 切换显示/隐藏
+            profilePanel.classList.toggle('active');
+        }
+    </script>
+</body>
+</html>
